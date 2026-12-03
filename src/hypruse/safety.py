@@ -42,6 +42,51 @@ _write_lock = threading.Lock()  # concurrent tool calls share one tmp file
 _ACTION_JUNK = re.compile(r"[^A-Za-z0-9:_.-]+")
 
 
+# The machine-wide off switch. Its path is fixed, not read from the
+# environment, so the process it guards cannot point it elsewhere, and in
+# /etc only root can remove it.
+SYSTEM_DISABLED_FILE = Path("/etc/hypruse/disabled")
+
+
+class DisabledError(RuntimeError):
+    """hypruse is switched off on this machine by a disabled file."""
+
+
+def user_disabled_file() -> Path:
+    """The owner's off switch: HYPRUSE_DISABLED_FILE, or the default under
+    $XDG_STATE_HOME. A bar button or a keybind can create and remove it."""
+    explicit = os.environ.get("HYPRUSE_DISABLED_FILE", "").strip()
+    if explicit:
+        return Path(explicit).expanduser()
+    state_home = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(state_home) / "hypruse" / "disabled"
+
+
+def disabled_by() -> Path | None:
+    """The disabled file in force, or None while hypruse may run. A path
+    that cannot be checked counts as present: the switch fails closed."""
+    for path in (SYSTEM_DISABLED_FILE, user_disabled_file()):
+        try:
+            path.stat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return path
+        return path
+    return None
+
+
+def guard_enabled() -> None:
+    """Raise DisabledError while a disabled file exists."""
+    path = disabled_by()
+    if path is None:
+        return
+    raise DisabledError(
+        f"hypruse is switched off on this machine while {path} exists; "
+        "the owner removes it to switch it back on"
+    )
+
+
 def state_path() -> Path:
     base = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
     d = Path(base) / "hypruse"

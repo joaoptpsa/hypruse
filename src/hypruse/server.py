@@ -3601,6 +3601,9 @@ def _one_at_a_time(fn: Callable[..., Any]) -> Callable[..., Any]:
     def call(*args: Any, **kwargs: Any) -> Any:
         with _TOOL_LOCK:
             try:
+                # checked on every call, not only at startup: the owner can
+                # switch hypruse off under a server that is already running
+                safety.guard_enabled()
                 return _compact(fn(*args, **kwargs))
             except tool_error:
                 raise
@@ -3695,6 +3698,11 @@ def main() -> None:
     if sys.stdin is None or sys.stdin.isatty():
         print(_INTERACTIVE_HELP.format(version=__version__), file=sys.stderr)
         return
+    try:
+        safety.guard_enabled()
+    except safety.DisabledError as refusal:
+        print(f"hypruse: refused: {refusal}", file=sys.stderr)
+        sys.exit(3)
     session.ensure_session_env()
     safety.init()
     safety.on_shutdown(hinput.release_held)  # kill switch mid-drag: release first

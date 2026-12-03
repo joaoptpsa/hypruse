@@ -38,6 +38,9 @@ from hypruse import __version__
 OBSERVE = ("desktop", "screenshot", "zoom", "ui", "marks", "binds", "wait_for")
 ACT = ("pointer", "keyboard", "click_ui", "hypr", "launch", "use_bind", "sequence")
 OWNER = ("doctor", "init", "stop", "journal", "replay", "skill", "a11y")
+# The owner's verbs that neither see nor drive the desktop for an agent, so
+# they still run while a disabled file is in force; `stop` above all.
+ALLOWED_WHILE_DISABLED = ("doctor", "init", "stop", "journal", "skill")
 ALIASES = {"click-ui": "click_ui", "use-bind": "use_bind", "wait-for": "wait_for"}
 THEN = ("none", "desktop", "ui", "screenshot")
 HYPR_ACTIONS = (
@@ -816,6 +819,13 @@ def _render_desktop(snap: dict[str, Any]) -> str:
 
 
 def main(argv: list[str]) -> int:
+    if not argv or argv[0] not in ALLOWED_WHILE_DISABLED:
+        from hypruse import safety
+
+        try:
+            safety.guard_enabled()
+        except safety.DisabledError as refusal:
+            return _fail("refused", str(refusal), EXIT_REFUSED)
     if argv and argv[0] in ("journal", "replay", "skill"):
         # these parse their own flags (argparse's REMAINDER would reject a
         # leading --flag before ever handing it over)

@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A disabled file switches hypruse off until it is removed. While
+  `$XDG_STATE_HOME/hypruse/disabled` (or `HYPRUSE_DISABLED_FILE`) or
+  `/etc/hypruse/disabled` exists, the server does not start, a running
+  server refuses every tool call, and the shell verbs exit 3, except
+  `stop`, `doctor`, `init`, `journal` and `skill`. The `/etc` path is
+  fixed, so the process it guards cannot point it elsewhere. A path that
+  cannot be checked counts as present.
+
 ## [0.16.1] - 2026-11-30
 
 ### Fixed

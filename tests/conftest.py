@@ -9,7 +9,7 @@ test that wants the interesting state opts in explicitly.
 
 import pytest
 
-from hypruse import a11y, dbuswire, hyprctl, journal, server, trust, wire
+from hypruse import a11y, dbuswire, hyprctl, journal, safety, server, trust, wire
 from hypruse import input as hinput
 
 
@@ -37,6 +37,18 @@ def no_ambient_journal(monkeypatch):
     # a dry `down` rehearses its hold for the dry calls after it; a test that
     # ran one must not leave the next dry run holding a button
     monkeypatch.setattr(hinput, "_rehearsed", None)
+
+
+@pytest.fixture(autouse=True)
+def no_disabled_file(monkeypatch, tmp_path):
+    """hypruse is switched on, unless a test says otherwise.
+
+    Same rule: the disabled files live in /etc and in the developer's state
+    directory, so a machine with hypruse switched off would refuse every
+    tool the suite calls.
+    """
+    monkeypatch.setattr(safety, "SYSTEM_DISABLED_FILE", tmp_path / "system-disabled")
+    monkeypatch.setenv("HYPRUSE_DISABLED_FILE", str(tmp_path / "user-disabled"))
 
 
 @pytest.fixture(autouse=True)
