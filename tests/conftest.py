@@ -40,13 +40,20 @@ def no_ambient_journal(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_disabled_file(monkeypatch, tmp_path):
+def no_disabled_file(request, monkeypatch, tmp_path):
     """hypruse is switched on, unless a test says otherwise.
 
     Same rule: the disabled files live in /etc and in the developer's state
     directory, so a machine with hypruse switched off would refuse every
-    tool the suite calls.
+    tool the suite calls. A live test drives the real desktop through a
+    server it spawns, which reads the environment, so it keeps the owner's
+    real switch and skips while that is off.
     """
+    if request.node.get_closest_marker("e2e") or request.node.get_closest_marker("background"):
+        switched_off_by = safety.disabled_by()
+        if switched_off_by is not None:
+            pytest.skip(f"hypruse is switched off on this machine by {switched_off_by}")
+        return
     monkeypatch.setattr(safety, "SYSTEM_DISABLED_FILE", tmp_path / "system-disabled")
     monkeypatch.setenv("HYPRUSE_DISABLED_FILE", str(tmp_path / "user-disabled"))
 
