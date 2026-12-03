@@ -1,0 +1,43 @@
+# Maintainer: João Sá
+# The fork's own package, built from its main branch by the dotfiles
+# `pkgbuild` installer, which reads it from packaging/. Its name differs from
+# the AUR's so an AUR helper never swaps it for an upstream release.
+pkgname=hypruse-joaosa
+_pkgname=hypruse
+pkgver=0.16.1
+pkgrel=1
+pkgdesc="Computer use for Hyprland, with an off switch file (joaoptpsa fork)"
+arch=('any')
+url="https://github.com/joaoptpsa/hypruse"
+license=('MIT')
+depends=('python' 'python-mcp' 'hyprland' 'grim' 'wtype')
+optdepends=('wl-clipboard: opt-in clipboard tool (HYPRUSE_CLIPBOARD=1)'
+            'imagemagick: numbered Set-of-Marks captures (marks tool)')
+makedepends=('git' 'python-build' 'python-installer' 'python-wheel' 'python-hatchling')
+provides=('hypruse')
+conflicts=('hypruse' 'hypruse-git')
+source=("$_pkgname::git+$url.git#branch=main")
+sha256sums=('SKIP')
+
+# Ends in .g<sha>, which the installer compares with the checkout's HEAD.
+pkgver() {
+  cd "$_pkgname"
+  git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+build() {
+  cd "$_pkgname"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$_pkgname"
+  # the MCP server has to start against the python-mcp this system has
+  PYTHONPATH=src python -c 'from hypruse.server import build_app; build_app()'
+}
+
+package() {
+  cd "$_pkgname"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
