@@ -605,3 +605,22 @@ def test_a_steps_own_then_is_still_not_checked(wired, monkeypatch):
     steps = [{"op": "keyboard", "action": "key", "keys": "esc", "then": "Desktop"}]
     out = srv.sequence(steps, then="none")
     assert [s["op"] for s in wired] == ["keyboard"] and "all 1/1" in _head(out)
+
+
+def test_disabled_mid_run_stops_the_sequence(wired, monkeypatch, tmp_path):
+    _stream(monkeypatch, [])
+    switch = tmp_path / "user-disabled"
+
+    def dispatch_then_switch_off(step):
+        wired.append(step)
+        switch.touch()
+        return "ok"
+
+    monkeypatch.setattr(srv, "_dispatch_step", dispatch_then_switch_off)
+    steps = [
+        {"op": "pointer", "action": "click", "x": 1, "y": 2},
+        {"op": "keyboard", "action": "type", "text": "no"},
+    ]
+    out = srv.sequence(steps)
+    assert [s["op"] for s in wired] == ["pointer"]
+    assert "stopped after 1/2" in _head(out) and "switched off" in _head(out)

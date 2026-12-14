@@ -3377,6 +3377,13 @@ def sequence(
             if budget_left <= 0:
                 stopped = f"time budget ({_SEQ_BUDGET:.0f}s) reached before step {i}"
                 break
+            try:
+                # the owner can switch hypruse off while the steps run
+                safety.guard_enabled()
+            except safety.DisabledError as refusal:
+                stopped = f"{refusal} (before step {i})"
+                then = "none"  # a switched-off hypruse observes nothing either
+                break
             run = dict(step)
             if background is not None and step.get("op") in _SEQ_PLACED:
                 run.setdefault("background", background)  # a step's own choice wins
